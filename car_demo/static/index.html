@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>小车总控台 · 演示版</title>
+<style>
+  :root { --bg:#0f1720; --card:#17212c; --line:#2a3846; --fg:#e8eef4; --dim:#8a9aab; --acc:#2f9e6e; --stop:#d64545; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  #estop { background:var(--stop); color:#fff; border:0; border-radius:10px; padding:10px 22px; font-size:16px; font-weight:700; }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:16px; max-width:1100px; margin:0 auto; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  .hint { color:var(--dim); font-size:13px; }
+  .pad { display:grid; grid-template-columns:repeat(3,88px); grid-template-rows:repeat(3,88px); gap:10px; justify-content:center; margin:14px 0; }
+  .pad button, .row button { background:#22303e; color:var(--fg); border:1px solid var(--line); border-radius:12px; font-size:15px; user-select:none; touch-action:none; }
+  .pad button.on, .row button.on { background:var(--acc); border-color:var(--acc); }
+  .pad .c { background:transparent; border:1px dashed var(--line); color:var(--dim); font-size:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .row button { padding:12px 16px; flex:1; min-width:90px; }
+  label { display:block; margin:10px 0 4px; color:var(--dim); font-size:13px; }
+  input[type=range] { width:100%; }
+  .kv { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; padding:4px 0; border-bottom:1px solid var(--line); }
+  .dial { width:180px; height:180px; margin:6px auto 10px; display:block; }
+  #msg { text-align:center; color:var(--dim); font-size:13px; padding:0 16px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>小车总控台 <span class="hint">演示版</span></h1>
+  <button id="estop">急停</button>
+</header>
+<main>
+  <section>
+    <h2>底盘 · 前后左右</h2>
+    <div class="hint">按住按钮行驶，松手即停（也可用键盘 W/A/S/D 或方向键）</div>
+    <div class="pad">
+      <span></span><button data-d="fwd">前进</button><span></span>
+      <button data-d="left">左转</button><button class="c" disabled>按住</button><button data-d="right">右转</button>
+      <span></span><button data-d="back">后退</button><span></span>
+    </div>
+    <label>速度 <b id="spdv">20</b> RPM（上限 <span id="cap">-</span>）</label>
+    <input id="spd" type="range" min="5" max="30" value="20">
+    <div class="kv"><span>正在发送 speed / steer</span><span id="sent">0 / 0</span></div>
+    <div class="kv"><span>底盘串口</span><span id="cport">-</span></div>
+  </section>
+
+  <section>
+    <h2>相机云台 · 360° 旋转</h2>
+    <svg class="dial" viewBox="-100 -100 200 200">
+      <circle r="88" fill="none" stroke="#2a3846" stroke-width="2"/>
+      <text y="-70" text-anchor="middle" fill="#8a9aab" font-size="12">正前方</text>
+      <line id="needle" x1="0" y1="0" x2="0" y2="-80" stroke="#2f9e6e" stroke-width="6" stroke-linecap="round"/>
+      <circle r="8" fill="#2f9e6e"/>
+      <text id="pandeg" y="40" text-anchor="middle" fill="#e8eef4" font-size="20">0°</text>
+    </svg>
+    <div class="row">
+      <button data-g="1">⟲ 向左转</button>
+      <button data-g="-1">向右转 ⟳</button>
+    </div>
+    <div class="row">
+      <button id="sweep">环视一圈 360°</button>
+      <button id="home">回正前方</button>
+    </div>
+    <label>水平角 <b id="panv">0</b>°</label>
+    <input id="pan" type="range" min="-180" max="180" value="0">
+    <label>俯仰角 <b id="tiltv">0</b>°</label>
+    <input id="tilt" type="range" min="-60" max="60" value="0">
+    <div class="kv"><span>舵机驱动板串口</span><span id="gport">-</span></div>
+  </section>
+</main>
+<div id="msg"></div>
+<script>
+const $ = s => document.querySelector(s);
+let token = localStorage.getItem("demoToken") || "";
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Token": token },
+                                body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { token = prompt("请输入访问口令") || ""; localStorage.setItem("demoToken", token); }
+  const j = await r.json();
+  if (j.ok === false) $("#msg").textContent = j.msg || "出错了";
+  return j;
+}
+
+// ── 底盘：按住期间每 150 ms 续命，服务器 0.4 s 收不到就自动停 ──
+const DIRS = { fwd: [1, 0], back: [-1, 0], left: [0, 1], right: [0, -1] };
+let held = null, timer = null;
+function drive() { if (!held) return; const s = +$("#spd").value; const [f, t] = DIRS[held]; api("/api/drive", { fwd: f * s, turn: t * s }); }
+function press(d) { if (held === d) return; held = d; mark(); drive(); clearInterval(timer); timer = setInterval(drive, 150); }
+function release() { if (!held) return; held = null; mark(); clearInterval(timer); api("/api/drive", { fwd: 0, turn: 0 }); }
+function mark() { document.querySelectorAll("[data-d]").forEach(b => b.classList.toggle("on", b.dataset.d === held)); }
+document.querySelectorAll("[data-d]").forEach(b => {
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.d); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, release));
+});
+const KEYS = { w: "fwd", ArrowUp: "fwd", s: "back", ArrowDown: "back", a: "left", ArrowLeft: "left", d: "right", ArrowRight: "right" };
+addEventListener("keydown", e => { if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); } if (e.key === " ") estop(); });
+addEventListener("keyup", e => { if (KEYS[e.key] === held) release(); });
+addEventListener("blur", release);
+$("#spd").oninput = () => $("#spdv").textContent = $("#spd").value;
+
+// ── 云台 ──
+let gTimer = null;
+document.querySelectorAll("[data-g]").forEach(b => {
+  const go = () => api("/api/gimbal/nudge", { dpan: 8 * +b.dataset.g });
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("on"); go(); gTimer = setInterval(go, 200); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => { b.classList.remove("on"); clearInterval(gTimer); }));
+});
+$("#sweep").onclick = () => api("/api/gimbal/sweep", {});
+$("#home").onclick = () => api("/api/gimbal/home", {});
+let dragging = false;
+for (const k of ["pan", "tilt"]) {
+  const el = $("#" + k);
+  el.oninput = () => { dragging = true; $("#" + k + "v").textContent = el.value; api("/api/gimbal/goto", { [k]: +el.value }); };
+  el.onchange = () => dragging = false;
+}
+
+function estop() { release(); api("/api/stop", {}); $("#msg").textContent = "已急停"; }
+$("#estop").onclick = estop;
+
+// ── 状态刷新 ──
+async function poll() {
+  try {
+    const s = await api("/api/state");
+    const c = s.chassis, g = s.gimbal;
+    $("#cap").textContent = c.max_rpm; $("#spd").max = c.max_rpm;
+    $("#sent").textContent = `${c.sent.speed} / ${c.sent.steer}`;
+    $("#cport").textContent = c.port + (c.mock ? "（模拟）" : "") + (c.error ? " ⚠ " + c.error : "");
+    $("#gport").textContent = g.port + (g.mock ? "（模拟）" : "") + (g.ok ? "" : " ⚠ " + g.error);
+    if (g.ok) {
+      $("#needle").setAttribute("transform", `rotate(${-g.pan})`);   // 左转为正，表盘逆时针
+      $("#pandeg").textContent = `${g.pan.toFixed(0)}°`;
+      $("#pan").min = Math.floor(g.pan_range[0]); $("#pan").max = Math.ceil(g.pan_range[1]);
+      $("#tilt").min = -g.tilt_limit; $("#tilt").max = g.tilt_limit;
+      if (!dragging) { $("#pan").value = g.pan; $("#panv").textContent = g.pan.toFixed(0); $("#tilt").value = g.tilt; $("#tiltv").textContent = g.tilt.toFixed(0); }
+    }
+  } catch (e) { $("#msg").textContent = "连不上小车：" + e; }
+  setTimeout(poll, 300);
+}
+poll();
+</script>
+</body>
+</html>
