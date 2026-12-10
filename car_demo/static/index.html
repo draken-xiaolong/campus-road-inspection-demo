@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>小车总控台 · 演示版</title>
 <style>
-  :root { --bg:#0f1720; --card:#17212c; --line:#2a3846; --fg:#e8eef4; --dim:#8a9aab; --acc:#2f9e6e; --stop:#d64545; }
+  :root { --bg:#f6f7f9; --card:#ffffff; --line:#d0d7de; --fg:#1f2328; --dim:#57606a; --acc:#1f6f4a; --stop:#c0392b; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--fg); }
   header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); }
@@ -17,8 +17,8 @@
   h2 { font-size:16px; margin:0 0 12px; }
   .hint { color:var(--dim); font-size:13px; }
   .pad { display:grid; grid-template-columns:repeat(3,88px); grid-template-rows:repeat(3,88px); gap:10px; justify-content:center; margin:14px 0; }
-  .pad button, .row button { background:#22303e; color:var(--fg); border:1px solid var(--line); border-radius:12px; font-size:15px; user-select:none; touch-action:none; }
-  .pad button.on, .row button.on { background:var(--acc); border-color:var(--acc); }
+  .pad button, .row button { background:#f3f4f6; color:var(--fg); border:1px solid var(--line); border-radius:12px; font-size:15px; user-select:none; touch-action:none; }
+  .pad button.on, .row button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
   .pad .c { background:transparent; border:1px dashed var(--line); color:var(--dim); font-size:12px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
   .row button { padding:12px 16px; flex:1; min-width:90px; }
@@ -52,11 +52,11 @@
   <section>
     <h2>相机云台 · 360° 旋转</h2>
     <svg class="dial" viewBox="-100 -100 200 200">
-      <circle r="88" fill="none" stroke="#2a3846" stroke-width="2"/>
-      <text y="-70" text-anchor="middle" fill="#8a9aab" font-size="12">正前方</text>
-      <line id="needle" x1="0" y1="0" x2="0" y2="-56" stroke="#2f9e6e" stroke-width="6" stroke-linecap="round"/>
-      <circle r="8" fill="#2f9e6e"/>
-      <text id="pandeg" y="40" text-anchor="middle" fill="#e8eef4" font-size="20">0°</text>
+      <circle r="88" fill="none" stroke="#d0d7de" stroke-width="2"/>
+      <text y="-70" text-anchor="middle" fill="#57606a" font-size="12">正前方</text>
+      <line id="needle" x1="0" y1="0" x2="0" y2="-56" stroke="#1f6f4a" stroke-width="6" stroke-linecap="round"/>
+      <circle r="8" fill="#1f6f4a"/>
+      <text id="pandeg" y="40" text-anchor="middle" fill="#1f2328" font-size="20">0°</text>
     </svg>
     <div class="row">
       <button data-g="1">⟲ 向左转</button>
